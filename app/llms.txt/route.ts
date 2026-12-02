@@ -52,6 +52,7 @@ const NOTES: Record<string, string> = {
   "jpg-to-obj": "JPG to OBJ relief mesh",
   "png-to-3mf": "PNG to 3MF relief (3MF keeps real units)",
   "image-to-3mf": "JPG / PNG / WebP to a printable 3MF relief, lithophane or flat logo (real mm units)",
+  "image-to-multicolor-3mf": "separate a logo or drawing into 2–4 aligned, numbered colour parts for Bambu AMS / Orca / Prusa MMU; optional base and keyring hole; 3MF, STL, SVG and DXF output",
   "image-to-color-stl": "image to a coloured relief; exports PLY/GLB because STL cannot store colour",
   "photo-to-stl": "3D print a photo as a relief or lithophane",
   "picture-to-stl": "picture to STL relief",

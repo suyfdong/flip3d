@@ -79,6 +79,7 @@ export default function Page() {
         about={ABOUT}
         faq={FAQ}
         related={[
+          { href: "/image-to-multicolor-3mf/", title: "Image to Multicolor 3MF", desc: "Separate a logo into aligned AMS filament parts" },
           { href: "/png-to-3mf/", title: "PNG to 3MF", desc: "Logos and icons with transparent backgrounds" },
           { href: "/lithophane-generator/", title: "Lithophane Generator", desc: "Backlit photo prints, tuned for light" },
           { href: "/image-to-stl/", title: "Image to STL", desc: "Same relief as an STL" },

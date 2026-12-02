@@ -68,6 +68,19 @@ export function trackImageConverted(
   });
 }
 
+export function trackMulticolorPreview(parts: number) {
+  track("multicolor_preview", { parts });
+}
+
+export function trackMulticolorDownload(output: "3mf" | "zip", parts: number) {
+  track("file_converted", {
+    source_format: "image",
+    target_format: output === "zip" ? "print-bundle" : "multicolor-3mf",
+    pair: output === "zip" ? "image-to-print-bundle" : "image-to-multicolor-3mf",
+    parts,
+  });
+}
+
 export function trackSvgConverted() {
   track("file_converted", {
     source_format: "svg",

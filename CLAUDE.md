@@ -194,12 +194,13 @@ npx tsc --noEmit     # TS 检查
 - **occt-import-js 7.3 MB WASM**：lazy 通过 `dynamic import` 在 step.ts 加载，并通过 `locateFile` 指向 `/wasm/occt-import-js.wasm`
 - **Satori (OG image) 多子节点 div 必须显式 `display: flex/none/contents`**，否则 build 报 "Expected explicit display"
 
-## 当前状态速查（2026-10-20 更新 · 下次先读 `../progress.md` 末尾「2026-10-20 变现基建」）
+## 当前状态速查（2026-12-03 更新 · 下次先读 `../progress.md` 末尾「变现重启」）
 
-- ✅ 10/20 变现基建：广告/联盟 ID 全在 `lib/monetization.ts`（空 = 不渲染）。**约束**：embed iframe 永不出广告（AdSense 脚本只在 `(site)` layout）；Adsterra 只做 Banner、不接 Popunder/Social Bar/Direct Link；广告位每页最多 1 个、在工具下方；联盟链接必须带 `rel="sponsored"` + 披露。AdSense/Awin 审核中，进度见 progress.md。
+- ✅ 变现基建：广告/联盟 ID 全在 `lib/monetization.ts`。**约束**：embed iframe 永不出广告；Adsterra 只做 Banner fallback、不接 Popunder/Social Bar/Direct Link；广告位每页最多 1 个、在工具下方；联盟链接必须带 `rel="sponsored"` + 披露。AdSense 曾因低价值内容被拒，Awin 已拒；当前广告与 Waffo 计划见 progress.md。
+- ✅ `/image-to-multicolor-3mf/` Early Access：图片减色、逐色轮廓、封闭分件、底座/钥匙扣孔、标准 3MF basematerials、逐色 STL ZIP、SVG/DXF。核心在 `lib/multicolor/`，页面 `components/Multicolor3mfTool.tsx`。目前导出免费，Waffo 支付/权益交付尚未开启。OrcaSlicer 2.5.3 已验证 3 部件导入及真实切片；独立 CLI 多耗材分配未验证，页面仍要求用户核对 AMS。sitemap **108 URLs**。
 
 - ✅ 10/15 起 viewer 按搜索意图重做（详见下方「Viewer 要点」），新增 `/stl-to-svg/`，首页 → viewer 带文件跳转。
-- ✅ Node 测试：`npx tsx scripts/{dxf,print-check,stl-editor,render,3mf-meta,heightmap,vector,simplify,gcode}-test.mts`（dxf 118 · vector 28 · simplify 26 · gcode 16 · 其余见各脚本）。**three 类型判断用 `isMesh` / `isPoints` / `isLineCurve` 等鸭子类型，别用 `instanceof`**（tsx 下会加载两份 three，instanceof 失效）。真实样本在 `.tmp-e2e/`（gitignored）：`pouring-cat.3mf`（MakerWorld 7 色涂色）、`bambu-*.3mf`、`f3d/Cube02ProfileMini.3mf`、`scan-pointcloud.ply` / `splat.ply` / `color-mesh.ply`、`as1_pe_203.stp`。
+- ✅ Node 测试：`npx tsx scripts/{dxf,print-check,stl-editor,render,3mf-meta,heightmap,vector,simplify,gcode,multicolor}-test.mts`（dxf 118 · vector 28 · simplify 26 · gcode 16 · multicolor 28 · 其余见各脚本）。**three 类型判断用 `isMesh` / `isPoints` / `isLineCurve` 等鸭子类型，别用 `instanceof`**（tsx 下会加载两份 three，instanceof 失效）。真实样本在 `.tmp-e2e/`（gitignored）：`pouring-cat.3mf`（MakerWorld 7 色涂色）、`bambu-*.3mf`、`f3d/Cube02ProfileMini.3mf`、`scan-pointcloud.ply` / `splat.ply` / `color-mesh.ply`、`as1_pe_203.stp`。
 - 分发由用户用自己账号发（dev.to / GitHub / Stack Exchange），我负责找帖子、核实、起草，草稿放 `../launch/`。**Reddit、付费目录不碰。回复要短，2–4 句，先读楼上再写，不复述已有内容；SE 回答必须写 disclosure。**
 
 ### Viewer 要点（2026-10-15 加）
@@ -239,7 +240,7 @@ npx tsc --noEmit     # TS 检查
   - **回归判据**：用 `#808080` 测。正确 = 导出 PLY 里读回精确 `128`；多做一次 ≈55；少做一次 ≈186。
 - 底面网格**复用顶面颜色**，让侧壁读作实色边而非渐隐到黑。
 - 材质开 `vertexColors` 时基色必须设 **白色**（否则品牌蓝会乘进顶点色）。
-- **STL/OBJ/3MF 没有顶点色**：UI 在开启彩色时把导出目标限制为 **PLY / GLB** 并说明原因，不静默丢色。3MF 有可选 color 扩展，我们的自研 writer 未实现（二期）。
+- **STL/OBJ/3MF 没有顶点色**：UI 在开启彩色时把导出目标限制为 **PLY / GLB** 并说明原因，不静默丢色。3MF writer 已支持对象名、标准 basematerials 和 filament slot，供多色分件使用；这不同于逐顶点色，也不等于知道用户 AMS 里实际插了哪卷耗材。
 - `ImageToStlTool` 的 `targetFormat` 已扩到 `stl|obj|3mf|glb`；`defaultKeepColor` 供 `/image-to-color-stl` 落地页默认开启。
 
 ### 转换页基线 FAQ 机制（2026-08-20 Day 12 加）

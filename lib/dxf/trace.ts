@@ -344,6 +344,44 @@ function rdpClosed(pts: Point2[], epsilon: number): Point2[] {
   return simplified;
 }
 
+export type MaskTraceOptions = {
+  widthMM: number;
+  minAreaPx: number;
+  simplifyPx: number;
+};
+
+/** Trace an already-classified raster mask into closed, millimetre-scaled loops. */
+export function traceMask(
+  mask: Uint8Array,
+  width: number,
+  height: number,
+  opts: MaskTraceOptions,
+): Polyline[] {
+  if (mask.length !== width * height) {
+    throw new Error("The trace mask does not match the image dimensions.");
+  }
+  const raw = traceCracks(mask, width, height);
+  let minArea = opts.minAreaPx;
+  if (raw.length > 0) {
+    let largest = 0;
+    for (const loop of raw) largest = Math.max(largest, Math.abs(signedArea(loop)));
+    if (largest < minArea) minArea = largest / 50;
+  }
+
+  const scale = opts.widthMM / width;
+  const polylines: Polyline[] = [];
+  for (const loop of raw) {
+    if (Math.abs(signedArea(loop)) < minArea) continue;
+    const simplified = simplifyClosed(loop, opts.simplifyPx);
+    if (simplified.length < 3) continue;
+    polylines.push({
+      points: simplified.map(([x, y]) => [x * scale, y * scale] as Point2),
+      closed: true,
+    });
+  }
+  return polylines;
+}
+
 /** Trace an image into DXF-ready closed polylines, scaled to millimetres. */
 export function traceImage(img: RgbaImage, opts: TraceOptions): TraceResult {
   const { width: w, height: h } = img;
@@ -380,31 +418,12 @@ export function traceImage(img: RgbaImage, opts: TraceOptions): TraceResult {
     );
   }
 
-  const raw = traceCracks(mask, w, h);
-
-  // Speckle filter: absolute px² by default, but if that would delete *every*
-  // island (tiny icons, heavily downscaled images) fall back to a filter
-  // relative to the largest island so the user still gets a drawing.
-  let minArea = opts.minAreaPx;
-  if (raw.length > 0) {
-    let largest = 0;
-    for (const loop of raw) largest = Math.max(largest, Math.abs(signedArea(loop)));
-    if (largest < minArea) minArea = largest / 50;
-  }
-
-  const scale = opts.widthMM / w;
-  const polylines: Polyline[] = [];
-  let pointCount = 0;
-  for (const loop of raw) {
-    if (Math.abs(signedArea(loop)) < minArea) continue;
-    const simplified = simplifyClosed(loop, opts.simplifyPx);
-    if (simplified.length < 3) continue;
-    polylines.push({
-      points: simplified.map(([x, y]) => [x * scale, y * scale] as Point2),
-      closed: true,
-    });
-    pointCount += simplified.length;
-  }
+  const polylines = traceMask(mask, w, h, {
+    widthMM: opts.widthMM,
+    minAreaPx: opts.minAreaPx,
+    simplifyPx: opts.simplifyPx,
+  });
+  const pointCount = polylines.reduce((sum, p) => sum + p.points.length, 0);
 
   if (polylines.length === 0) {
     throw new Error(

@@ -77,6 +77,7 @@ export default function Page() {
         ]}
         faq={FAQ}
         related={[
+          { href: "/image-to-multicolor-3mf/", title: "Image to Multicolor 3MF", desc: "Turn a PNG logo into separate AMS colour parts" },
           { href: "/image-to-3mf/", title: "Image to 3MF", desc: "JPG and WebP photos too" },
           { href: "/png-to-stl/", title: "PNG to STL", desc: "Same relief, STL output" },
           { href: "/image-to-color-stl/", title: "Image to Color STL", desc: "Keep the image's colors (PLY / GLB)" },

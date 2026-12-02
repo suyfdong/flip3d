@@ -63,6 +63,13 @@ const QUICK_TOOLS: ToolCard[] = [
     href: "/step-to-stl/",
   },
   {
+    title: "Image → Multicolor 3MF",
+    desc: "Separate a logo into aligned AMS parts, add a base or keyring hole, and print in 2–4 colours",
+    status: "highlight",
+    badge: "Early access ⭐",
+    href: "/image-to-multicolor-3mf/",
+  },
+  {
     title: "Image → STL / Lithophane",
     desc: "Turn a PNG or JPG into a printable 3D relief or backlit lithophane",
     status: "highlight",
@@ -480,7 +487,7 @@ export default function Home() {
                   <div>
                     <h2 className="text-2xl font-bold tracking-tight">Quick tools</h2>
                     <p className="text-zinc-600 dark:text-zinc-400 mt-1">
-                      Twelve tools, all live today — 100% in your browser.
+                      Fourteen tools, all live today — 100% in your browser.
                     </p>
                   </div>
                   <a
@@ -519,8 +526,8 @@ export default function Home() {
                   />
                   <WhyCard
                     icon="💯"
-                    title="Always Free, No Signup"
-                    desc="No account, no email, no credit card. Open every tool, drop a file, get your output. No ads in your face either."
+                    title="Free Tools, No Signup"
+                    desc="No account, no email, no credit card for the core tools. Open a tool, drop a file and get your output."
                   />
                   <WhyCard
                     icon="🛠️"

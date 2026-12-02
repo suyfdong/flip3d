@@ -128,9 +128,13 @@ function collectParts(root: THREE.Object3D): PartNode[] {
         continue;
       }
       out.push({ obj: c, label: c.name || `Part ${++unnamed}`, depth });
-      // A node whose whole subtree is one anonymous mesh (3MF wraps each object
-      // in unnamed groups) is a single part — don't list its innards.
-      if (!isLeaf && !isSingleAnonymousPart(c)) walk(c, depth + 1);
+      // 3MF can wrap an object in a group with the same name as its only mesh.
+      // Show that named wrapper once rather than listing the same part twice.
+      const onlyChild = c.children.length === 1 ? c.children[0] : null;
+      const duplicateNamedLeaf = onlyChild &&
+        (onlyChild instanceof THREE.Mesh || onlyChild instanceof THREE.Points) &&
+        onlyChild.name === c.name;
+      if (!isLeaf && !duplicateNamedLeaf && !isSingleAnonymousPart(c)) walk(c, depth + 1);
     }
   };
   walk(root, 0);
