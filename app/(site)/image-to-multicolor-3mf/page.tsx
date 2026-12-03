@@ -29,7 +29,7 @@ export const metadata: Metadata = {
 const ABOUT = [
   "A multicolor print needs more than a coloured preview. Flip3D separates the image into a small number of printable regions, traces each region, and builds a closed raised part for every colour. The parts stay aligned on a shared base, so there is no manual SVG splitting or re-aligning in the slicer.",
   "Choose two, three or four colours, pick which one becomes the base, and adjust the colours to match the filament you actually own. The nozzle setting controls how aggressively isolated specks are removed. The keyring option adds a real 5 mm through-hole in a separate margin above the artwork rather than cutting through the design.",
-  "The image and generated model stay on your device. The 3MF stores standard base materials and numbered parts; after opening it, sync your AMS or MMU and check the filament assigned to each part. The full bundle also contains aligned per-colour STL files, a combined SVG and per-colour DXF outlines.",
+  "The image and generated model stay on your device. The 3MF stores standard base materials and numbered parts; after opening it, sync your AMS or MMU and check the filament assigned to each part. The full bundle also contains aligned per-colour STL files, a combined SVG and per-colour DXF outlines. Optional checkout is handled by Waffo; your image is never sent to Waffo or Flip3D.",
 ];
 
 const FAQ = [
@@ -55,7 +55,7 @@ const FAQ = [
   },
   {
     q: "Is the tool free and is my image uploaded?",
-    a: "It is free during early access, with no signup or watermark. Colour separation, geometry building and export all run in your browser; the image is not uploaded to a server.",
+    a: "Colour separation and the real 3D preview are free, with no signup or watermark. The page shows whether exports are in free early access or require a one-time project purchase before checkout. Images and geometry are processed in your browser; a purchase stores only the order details needed to restore access.",
   },
 ];
 

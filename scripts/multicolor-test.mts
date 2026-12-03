@@ -6,6 +6,8 @@ import { quantizeImage, removeSmallRegions, rgbToHex, type QuantizedImage } from
 import { buildMulticolorZip, writeMulticolorSvg } from "@/lib/multicolor/export";
 import { exportTo3MF } from "@/lib/converters/3mf-writer";
 import { analyzeGeometry } from "@/lib/repair/analyze";
+import { capTriangularBoundaries } from "@/lib/multicolor/geometry";
+import starHole from "./fixtures/multicolor-star-hole.json";
 
 let pass = 0;
 let fail = 0;
@@ -124,6 +126,43 @@ console.log("3MF, SVG and ZIP outputs");
   check("ZIP contains 3MF, combined SVG and instructions", files.includes("badge-ams.3mf") && files.includes("badge-multicolor.svg") && files.includes("READ-ME.txt"));
   check("ZIP contains three aligned STL files", files.filter((f) => f.startsWith("stl/") && f.endsWith(".stl")).length === 3);
   check("ZIP contains three per-colour DXF files", files.filter((f) => f.startsWith("dxf/") && f.endsWith(".dxf")).length === 3);
+}
+
+console.log("diagonal pixels become manifold print parts");
+{
+  const diagonal: QuantizedImage = {
+    width: 4,
+    height: 4,
+    labels: new Uint8Array(16),
+    palette: [[245, 245, 245], [6, 182, 212]],
+    baseIndex: 0,
+    transparentPixels: 0,
+  };
+  for (let i = 0; i < 4; i++) diagonal.labels[i * 4 + i] = 1;
+  const diagonalModel = buildMulticolorModel(diagonal, {
+    ...MULTICOLOR_DEFAULTS,
+    baseIndex: 0,
+    colors: ["#f5f5f5", "#06b6d4"],
+    cleanup: false,
+  });
+  const artwork = diagonalModel.parts.find((part) => part.role === "artwork")!;
+  check("corner-only contacts split into four simple loops", artwork.polylines.length === 4);
+  const mesh = diagonalModel.object.children[1] as THREE.Mesh;
+  const issues = analyzeGeometry(mesh.geometry);
+  check("diagonal artwork is closed and manifold", issues.isClosed && issues.isManifold, `(boundary ${issues.boundaryEdges}, non-manifold ${issues.nonManifoldEdges})`);
+}
+
+console.log("star-hole triangulation regression");
+{
+  const shape = new THREE.Shape(starHole[0].points.map(([x, y]) => new THREE.Vector2(x, y)));
+  shape.holes.push(new THREE.Path(starHole[1].points.map(([x, y]) => new THREE.Vector2(x, y))));
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false });
+  const before = analyzeGeometry(geometry);
+  const repaired = capTriangularBoundaries(geometry);
+  const after = analyzeGeometry(repaired);
+  check("real star-hole fixture triggers the triangulator gap", before.boundaryEdges === 6);
+  check("triangular cap repair closes the exact missing top and bottom faces", after.isManifold && after.triangles === before.triangles + 2);
+  repaired.dispose();
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

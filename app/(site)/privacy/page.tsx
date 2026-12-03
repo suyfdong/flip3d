@@ -3,7 +3,7 @@ import { SITE_URL } from "@/lib/seo";
 import { CONTACT_EMAIL, GITHUB_ISSUES_URL } from "@/lib/contact";
 
 const URL = `${SITE_URL}/privacy/`;
-const LAST_UPDATED = "November 14, 2026";
+const LAST_UPDATED = "December 3, 2026";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — Flip3D",
@@ -42,12 +42,12 @@ export default function PrivacyPage() {
             TL;DR
           </p>
           <p className="text-sm">
-            Your 3D files never leave your browser — ads and analytics never
-            see them. To keep the tools free, the site shows a small number of
-            ads and a few disclosed affiliate links, and uses Google Analytics
-            4 to see which tools get used. No accounts, no email collection.
-            Visitors in the EEA, UK and Switzerland are asked for consent
-            before advertising cookies are set.
+            Your images and 3D files never leave your browser — ads, analytics
+            and our payment endpoints never receive them. Core tools remain free.
+            If you choose a paid export, Waffo processes the checkout and Flip3D
+            stores only the order details needed to deliver and restore access.
+            There are no Flip3D accounts. Visitors in the EEA, UK and Switzerland
+            are asked for consent before advertising cookies are set.
           </p>
         </div>
 
@@ -55,18 +55,38 @@ export default function PrivacyPage() {
           What we never see
         </h2>
         <p>
-          Every 3D file you load into Flip3D is parsed, viewed, converted, and
-          downloaded entirely inside your browser. The bytes never travel to
-          our servers. The application is a static site — there&apos;s no
-          backend that could receive a file even if we wanted one. Ad and
-          analytics scripts run on the page, but they have no access to the
-          files you open: the files are held in memory by our code and are
-          never sent in any network request.
+          Every image and 3D file you load into Flip3D is parsed, viewed,
+          converted, and downloaded entirely inside your browser. The bytes
+          never travel to our servers or Waffo. The static frontend is joined
+          by small payment endpoints that accept only random task references,
+          order IDs and recovery details; there is no file-upload endpoint.
+          Ad and analytics scripts run on the page, but our code never includes
+          your files in any network request.
         </p>
 
         <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100 mt-8 mb-3">
           What we do collect
         </h2>
+
+        <h3 id="payments" className="text-base font-semibold text-zinc-900 dark:text-zinc-100 mt-5 mb-2 scroll-mt-20">
+          Optional purchases and access recovery
+        </h3>
+        <p>
+          Paid checkouts are hosted by Waffo Pancake, the merchant of record.
+          Waffo collects the checkout email, billing details and payment
+          instrument information under its own privacy policy; Flip3D never
+          receives your full card, wallet or bank credentials. After a verified
+          payment, our order service stores the order ID, checkout email,
+          currency, amount, product task reference and payment/refund status so
+          we can unlock the purchase and restore it later.
+        </p>
+        <p>
+          A payment-return URL contains only a random task reference and is not
+          treated as proof of payment. To recover a purchase on another device,
+          you must provide the matching order ID and checkout email. You can
+          request access, correction or deletion of these order details by
+          contacting us, subject to transaction and legal record-keeping duties.
+        </p>
 
         <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 mt-5 mb-2">
           Anonymous usage analytics (Google Analytics 4)
@@ -158,12 +178,24 @@ export default function PrivacyPage() {
           What we don&apos;t do
         </h2>
         <ul className="list-disc pl-6 space-y-1">
-          <li>See, store or upload your 3D files</li>
-          <li>Sell personal data we hold — we don&apos;t hold any</li>
-          <li>Send marketing email — we don&apos;t have your email</li>
+          <li>See, store or upload your images or 3D files</li>
+          <li>Sell personal data</li>
+          <li>Send marketing email without a separate lawful basis</li>
           <li>Use social-media tracking pixels (Facebook, TikTok, etc.)</li>
           <li>Show pop-ups, pop-unders or redirect ads</li>
         </ul>
+
+        <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100 mt-8 mb-3">
+          Local project storage
+        </h2>
+        <p>
+          Before a multicolor checkout, Flip3D saves the original image and your
+          print settings in your browser&apos;s IndexedDB storage. This lets the
+          same browser restore the project after payment. The data stays on your
+          device and is not synced to us. Clearing site data deletes it; on
+          another device you can recover paid access with the order ID and email,
+          then select the original image again.
+        </p>
 
         <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100 mt-8 mb-3">
           Cookies
@@ -204,13 +236,15 @@ export default function PrivacyPage() {
           Your rights (GDPR / UK GDPR / US state laws)
         </h2>
         <p>
-          Flip3D has no accounts and stores nothing tied to your identity, so
-          there&apos;s nothing on our side to access, export, or delete. Data
-          collected by Google and Adsterra through cookies is handled under
-          their policies; the consent message and &quot;Privacy choices&quot;
-          link let you withdraw consent or opt out of personalized ads,
-          including where US state laws treat ad targeting as a &quot;sale&quot;
-          or &quot;sharing&quot; of personal information. For Google&apos;s
+          Flip3D has no accounts. For a purchase, contact us with the order ID
+          and checkout email to request access, correction or deletion of the
+          associated delivery record; some transaction records may need to be
+          retained for legal or fraud-prevention purposes. Data collected by
+          Google and Adsterra through cookies is handled under their policies;
+          the consent message and &quot;Privacy choices&quot; link let you
+          withdraw consent or opt out of personalized ads, including where US
+          state laws treat ad targeting as a &quot;sale&quot; or &quot;sharing&quot;
+          of personal information. For Google&apos;s
           handling, see{" "}
           <a
             href="https://policies.google.com/privacy"

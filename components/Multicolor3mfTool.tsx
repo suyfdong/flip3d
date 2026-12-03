@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Dropzone from "@/components/Dropzone";
+import MulticolorPayment from "@/components/MulticolorPayment";
 import { disposeObject, downloadBlob } from "@/lib/converters";
 import { exportTo3MF } from "@/lib/converters/3mf-writer";
 import {
@@ -17,8 +18,26 @@ import {
   trackFileUploaded,
   trackMulticolorDownload,
   trackMulticolorPreview,
+  trackProCheckoutClick,
+  trackProPaymentReturn,
+  trackProRecovery,
+  trackProUnlocked,
   trackSampleLoaded,
 } from "@/lib/analytics";
+import {
+  createProCheckout,
+  fetchProConfig,
+  fetchProStatus,
+  recoverProPurchase,
+} from "@/lib/pro/client";
+import { isProTaskId, type ProCurrency, type PublicProConfig } from "@/lib/pro/config";
+import {
+  getActivePaymentTaskId,
+  loadPaymentTask,
+  savePaymentTask,
+  setActivePaymentTaskId,
+  type MulticolorTaskSettings,
+} from "@/lib/pro/payment-task";
 
 const MeshViewer = dynamic(() => import("@/components/MeshViewer"), {
   ssr: false,
@@ -31,6 +50,18 @@ const MeshViewer = dynamic(() => import("@/components/MeshViewer"), {
 
 const IMAGE_ACCEPT = [".png", ".jpg", ".jpeg", ".webp"];
 type Status = "idle" | "building" | "ready" | "error";
+type RestoreAccess = {
+  taskId: string;
+  unlocked: boolean;
+  orderId?: string;
+};
+
+async function sourceBuffer(source: Blob | HTMLCanvasElement): Promise<ArrayBuffer> {
+  if (source instanceof Blob) return source.arrayBuffer();
+  const blob = await new Promise<Blob | null>((resolve) => source.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("This browser could not save the sample image.");
+  return blob.arrayBuffer();
+}
 
 function sampleImage(source: ImageBitmap | HTMLCanvasElement, resolution: number): RgbaImage {
   const scale = Math.min(1, resolution / Math.max(source.width, source.height));
@@ -78,6 +109,9 @@ function makeSample(): HTMLCanvasElement {
 
 export default function Multicolor3mfTool() {
   const imageRef = useRef<ImageBitmap | HTMLCanvasElement | null>(null);
+  const sourceBufferRef = useRef<ArrayBuffer | null>(null);
+  const restoreSettingsRef = useRef<MulticolorTaskSettings | null>(null);
+  const recoveredAccessRef = useRef<RestoreAccess | null>(null);
   const [imageVersion, setImageVersion] = useState(0);
   const [fileName, setFileName] = useState("");
   const [colorCount, setColorCount] = useState(4);
@@ -95,6 +129,12 @@ export default function Multicolor3mfTool() {
   const [status, setStatus] = useState<Status>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [downloading, setDownloading] = useState<"3mf" | "zip" | null>(null);
+  const [taskId, setTaskId] = useState<string | null>(null);
+  const [proConfig, setProConfig] = useState<PublicProConfig | null | undefined>(undefined);
+  const [unlocked, setUnlocked] = useState(false);
+  const [orderId, setOrderId] = useState<string | null>(null);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [proMessage, setProMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!model) return;
@@ -111,9 +151,11 @@ export default function Multicolor3mfTool() {
     const handle = setTimeout(() => {
       try {
         const next = quantizeImage(sampleImage(source, resolution), colorCount);
+        const restored = restoreSettingsRef.current;
+        restoreSettingsRef.current = null;
         setQuantized(next);
-        setBaseIndex(next.baseIndex);
-        setColors(next.palette.map(rgbToHex));
+        setBaseIndex(restored && next.palette[restored.baseIndex] ? restored.baseIndex : next.baseIndex);
+        setColors(restored?.colors.length === next.palette.length ? restored.colors : next.palette.map(rgbToHex));
         setErrorMsg(null);
       } catch (error) {
         const message = error instanceof Error ? error.message : "Could not separate the image colours";
@@ -159,10 +201,31 @@ export default function Multicolor3mfTool() {
   const loadImage = useCallback(async (
     source: Blob | HTMLCanvasElement,
     name: string,
-    origin: "drop" | "sample",
+    origin: "drop" | "sample" | "restore",
+    settings?: MulticolorTaskSettings,
+    access?: RestoreAccess,
   ) => {
     try {
+      const buffer = await sourceBuffer(source);
       const next = source instanceof Blob ? await createImageBitmap(source) : source;
+      const recovered = recoveredAccessRef.current;
+      recoveredAccessRef.current = null;
+      if (settings) {
+        restoreSettingsRef.current = settings;
+        setColorCount(settings.colorCount);
+        setResolution(settings.resolution);
+        setWidthMM(settings.widthMM);
+        setBaseMM(settings.baseMM);
+        setRaisedMM(settings.raisedMM);
+        setNozzleMM(settings.nozzleMM);
+        setKeyringHole(settings.keyringHole);
+        setCleanup(settings.cleanup);
+      }
+      const restoredAccess = access ?? recovered;
+      setTaskId(restoredAccess?.taskId ?? null);
+      setUnlocked(restoredAccess?.unlocked ?? false);
+      setOrderId(restoredAccess?.orderId ?? null);
+      sourceBufferRef.current = buffer;
       if (imageRef.current instanceof ImageBitmap) imageRef.current.close();
       imageRef.current = next;
       setFileName(name);
@@ -170,9 +233,10 @@ export default function Multicolor3mfTool() {
       setQuantized(null);
       setStatus("building");
       setErrorMsg(null);
+      if (origin !== "restore") setProMessage(null);
       setImageVersion((v) => v + 1);
       if (origin === "sample") trackSampleLoaded("multicolor-3mf");
-      else trackFileUploaded("image", origin);
+      else if (origin === "drop") trackFileUploaded("image", origin);
     } catch {
       setErrorMsg("That image could not be decoded. Try a PNG, JPG or WebP.");
       setStatus("error");
@@ -189,18 +253,169 @@ export default function Multicolor3mfTool() {
     void loadImage(new Blob([buffer], { type }), name, "drop");
   }, [loadImage]);
 
+  useEffect(() => {
+    let active = true;
+    const initialise = async () => {
+      let config: PublicProConfig | null = null;
+      try {
+        config = await fetchProConfig();
+      } catch {
+        config = null;
+      }
+      if (!active) return;
+      setProConfig(config);
+
+      const url = new URL(window.location.href);
+      const checkoutId = url.searchParams.get("checkout");
+      const paymentReturn = isProTaskId(checkoutId);
+      const restoreId = paymentReturn ? checkoutId : getActivePaymentTaskId();
+      if (!isProTaskId(restoreId)) return;
+      setActivePaymentTaskId(restoreId);
+      if (paymentReturn) trackProPaymentReturn();
+      setProMessage(paymentReturn ? "Restoring your project and confirming payment…" : "Restoring your saved project…");
+      const task = await loadPaymentTask(restoreId);
+      if (!active) return;
+      if (task) {
+        await loadImage(new Blob([task.buffer]), task.name, "restore", task.settings, {
+          taskId: restoreId,
+          unlocked: false,
+        });
+      } else {
+        setTaskId(restoreId);
+        setProMessage("This browser has no saved copy of the image. Select the original image while we confirm your purchase.");
+      }
+      if (!config?.enabled) return;
+
+      for (let attempt = 0; attempt < 40 && active; attempt++) {
+        try {
+          const result = await fetchProStatus(restoreId);
+          if (result.status === "paid") {
+            if (!active) return;
+            setUnlocked(true);
+            setOrderId(result.orderId ?? null);
+            setProMessage("Payment confirmed. Your print files are unlocked.");
+            if (!task) {
+              recoveredAccessRef.current = { taskId: restoreId, unlocked: true, orderId: result.orderId };
+            }
+            trackProUnlocked(paymentReturn ? "payment_return" : "reload");
+            if (paymentReturn) {
+              url.searchParams.delete("checkout");
+              window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+            }
+            return;
+          }
+          if (result.status === "refunded") {
+            setUnlocked(false);
+            setProMessage("This order was refunded, so its paid exports are no longer unlocked.");
+            return;
+          }
+        } catch {}
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+      }
+      if (active) {
+        setProMessage("Payment is still being confirmed. Reopen this return page after a moment, or use Restore access with your order ID and checkout email.");
+      }
+    };
+    void initialise();
+    return () => { active = false; };
+  }, [loadImage]);
+
   const reset = () => {
     if (imageRef.current instanceof ImageBitmap) imageRef.current.close();
     imageRef.current = null;
+    sourceBufferRef.current = null;
+    restoreSettingsRef.current = null;
+    recoveredAccessRef.current = null;
     setFileName("");
     setModel(null);
     setQuantized(null);
     setStatus("idle");
     setErrorMsg(null);
+    setTaskId(null);
+    setUnlocked(false);
+    setOrderId(null);
+    setProMessage(null);
+    setActivePaymentTaskId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("checkout");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  };
+
+  const checkout = async (currency: ProCurrency) => {
+    if (!model || !sourceBufferRef.current || !proConfig?.enabled) {
+      setProMessage(!model ? "Wait for the image preview to finish, then try checkout again." : !sourceBufferRef.current ? "The original image is no longer in memory. Select it again before checkout." : "Payment configuration is still loading. Try again in a moment.");
+      return;
+    }
+    setCheckoutBusy(true);
+    setErrorMsg(null);
+    setProMessage(null);
+    try {
+      const id = taskId ?? `mc_${crypto.randomUUID()}`;
+      const settings: MulticolorTaskSettings = {
+        colorCount,
+        resolution,
+        baseIndex,
+        colors,
+        widthMM,
+        baseMM,
+        raisedMM,
+        nozzleMM,
+        keyringHole,
+        cleanup,
+      };
+      const saved = await savePaymentTask({
+        id,
+        name: fileName,
+        buffer: sourceBufferRef.current.slice(0),
+        settings,
+        updatedAt: Date.now(),
+      });
+      if (!saved) throw new Error("This browser could not save the project for payment return. Allow site storage and try again.");
+      setTaskId(id);
+      setActivePaymentTaskId(id);
+      trackProCheckoutClick(currency, model.parts.length);
+      const session = await createProCheckout(id, currency);
+      window.location.assign(session.checkoutUrl);
+    } catch (error) {
+      setProMessage(error instanceof Error ? error.message : "Checkout could not be opened.");
+      setCheckoutBusy(false);
+    }
+  };
+
+  const recover = async (id: string, email: string) => {
+    const result = await recoverProPurchase(id, email);
+    trackProRecovery(result.status);
+    if (result.status === "refunded") {
+      reset();
+      setProMessage("This order was refunded, so its paid exports are no longer unlocked.");
+      return;
+    }
+    const task = await loadPaymentTask(result.taskId);
+    reset();
+    setActivePaymentTaskId(result.taskId);
+    setTaskId(result.taskId);
+    setUnlocked(true);
+    setOrderId(id);
+    trackProUnlocked("recovery");
+    if (task) {
+      await loadImage(new Blob([task.buffer]), task.name, "restore", task.settings, {
+        taskId: result.taskId,
+        unlocked: true,
+        orderId: id,
+      });
+      setProMessage("Purchase and saved project restored. Your print files are unlocked.");
+    } else {
+      recoveredAccessRef.current = { taskId: result.taskId, unlocked: true, orderId: id };
+      setProMessage("Purchase restored. Select the original image again; it was never uploaded to our servers.");
+    }
   };
 
   const download = async (format: "3mf" | "zip") => {
-    if (!model) return;
+    if (!model || proConfig === undefined) return;
+    if (proConfig?.enabled && !unlocked) {
+      setProMessage("Unlock this project before downloading its print files.");
+      return;
+    }
     setDownloading(format);
     setErrorMsg(null);
     try {
@@ -211,7 +426,7 @@ export default function Multicolor3mfTool() {
         const { buildMulticolorZip } = await import("@/lib/multicolor/export");
         downloadBlob(await buildMulticolorZip(model, base), `${base}-print-bundle.zip`);
       }
-      trackMulticolorDownload(format, model.parts.length);
+      trackMulticolorDownload(format, model.parts.length, proConfig?.enabled ? "paid" : "early_access");
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : "The download could not be created.");
     } finally {
@@ -231,7 +446,7 @@ export default function Multicolor3mfTool() {
         <>
           <div className="mx-auto max-w-3xl text-center mb-9">
             <div className="inline-flex items-center rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-cyan-700 dark:border-cyan-900 dark:bg-cyan-950/40 dark:text-cyan-300 mb-5">
-              Early access · free preview and export
+              {proConfig?.enabled ? "Free preview · Pro print files" : "Early access · free preview and export"}
             </div>
             <h1 className="text-3xl sm:text-5xl font-bold tracking-tight mb-5">
               Image to <span className="bg-gradient-to-r from-blue-500 to-cyan-500 bg-clip-text text-transparent">Multicolor 3MF</span>
@@ -256,6 +471,19 @@ export default function Multicolor3mfTool() {
                 Try the AMS badge
               </button>
             </div>
+            <div className="mt-4 text-center">
+              <MulticolorPayment
+                compact
+                config={proConfig ?? null}
+                unlocked={unlocked}
+                busy={checkoutBusy}
+                message={null}
+                orderId={orderId}
+                ready={Boolean(model) && status === "ready"}
+                onCheckout={(currency) => void checkout(currency)}
+                onRecover={recover}
+              />
+            </div>
           </div>
         </>
       ) : (
@@ -265,24 +493,28 @@ export default function Multicolor3mfTool() {
               <div className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-cyan-600 dark:text-cyan-400">Multicolor print studio</div>
               <h1 className="text-2xl font-semibold tracking-tight">{fileName}</h1>
               <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                {model ? `${model.parts.length} filament parts · ${Math.round(model.triangles).toLocaleString()} triangles · ${model.sizeMM.map((v, i) => v.toFixed(i === 2 ? 1 : 0)).join(" × ")} mm` : "Building the printable geometry…"}
+                {model ? `${model.parts.length} filament parts · ${Math.round(model.triangles).toLocaleString()} triangles · ${model.sizeMM.map((v, i) => v.toFixed(i === 2 ? 1 : 0)).join(" × ")} mm` : status === "error" ? "The model could not be built. See the error below." : "Building the printable geometry…"}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button
-                onClick={() => void download("3mf")}
-                disabled={!model || downloading !== null}
-                className="rounded-lg bg-gradient-to-r from-blue-500 to-cyan-500 px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
-                {downloading === "3mf" ? "Writing 3MF…" : "Download AMS 3MF"}
-              </button>
-              <button
-                onClick={() => void download("zip")}
-                disabled={!model || downloading !== null}
-                className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium hover:border-blue-400 hover:bg-blue-50 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-blue-950/30"
-              >
-                {downloading === "zip" ? "Packing ZIP…" : "Full print bundle"}
-              </button>
+              {!(proConfig?.enabled && unlocked) && (
+                <>
+                  <button
+                    onClick={() => void download("3mf")}
+                    disabled={!model || downloading !== null || proConfig === undefined || Boolean(proConfig?.enabled && !unlocked)}
+                    className="rounded-lg bg-gradient-to-r from-blue-500 to-cyan-500 px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                  >
+                    {proConfig === undefined ? "Checking access…" : downloading === "3mf" ? "Writing 3MF…" : proConfig?.enabled && !unlocked ? "AMS 3MF · Pro" : "Download AMS 3MF"}
+                  </button>
+                  <button
+                    onClick={() => void download("zip")}
+                    disabled={!model || downloading !== null || proConfig === undefined || Boolean(proConfig?.enabled && !unlocked)}
+                    className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium hover:border-blue-400 hover:bg-blue-50 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-blue-950/30"
+                  >
+                    {proConfig === undefined ? "Checking access…" : downloading === "zip" ? "Packing ZIP…" : proConfig?.enabled && !unlocked ? "Full bundle · Pro" : "Full print bundle"}
+                  </button>
+                </>
+              )}
               <button
                 onClick={reset}
                 className="rounded-lg px-3 py-2 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
@@ -291,6 +523,23 @@ export default function Multicolor3mfTool() {
               </button>
             </div>
           </div>
+
+          {proConfig?.enabled && unlocked && model && (
+            <section className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 dark:border-emerald-900 dark:bg-emerald-950/20">
+              <div>
+                <h2 className="text-lg font-semibold text-emerald-900 dark:text-emerald-100">Your print files are ready</h2>
+                <p className="mt-1 text-sm text-emerald-800 dark:text-emerald-200">Payment verified. Download the 3MF for your slicer or the full bundle with STL, SVG and DXF.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={() => void download("3mf")} disabled={!model || downloading !== null} className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50">
+                  {downloading === "3mf" ? "Writing 3MF…" : "Download AMS 3MF"}
+                </button>
+                <button onClick={() => void download("zip")} disabled={!model || downloading !== null} className="rounded-lg border border-emerald-300 bg-white px-4 py-2.5 text-sm font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-800 dark:bg-zinc-900 dark:text-emerald-200">
+                  {downloading === "zip" ? "Packing ZIP…" : "Full print bundle"}
+                </button>
+              </div>
+            </section>
+          )}
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="order-2 lg:order-1">
@@ -388,6 +637,17 @@ export default function Multicolor3mfTool() {
                 </label>
               </div>
 
+              <MulticolorPayment
+                config={proConfig ?? null}
+                unlocked={unlocked}
+                busy={checkoutBusy}
+                message={proMessage}
+                orderId={orderId}
+                ready={Boolean(model) && status === "ready"}
+                onCheckout={(currency) => void checkout(currency)}
+                onRecover={recover}
+              />
+
               {model && model.removedPixels > 0 && (
                 <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
                   {model.removedPixels.toLocaleString()} sampled pixels were removed as isolated specks. Check thin lettering in the preview and final slice.
@@ -397,12 +657,17 @@ export default function Multicolor3mfTool() {
           </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 px-4 py-3 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-            <span>Early access: 3MF, aligned STL files, SVG and DXF are free while print quality is being tested.</span>
+            <span>{proConfig?.enabled ? "Preview is free. One purchase unlocks both exports for this project; core single-colour tools remain free." : "Early access: 3MF, aligned STL files, SVG and DXF are free while print quality is being tested."}</span>
             <span>Image processing never leaves this device.</span>
           </div>
         </>
       )}
 
+      {!loaded && proMessage && (
+        <div role="status" className="mx-auto mt-4 max-w-2xl rounded-lg bg-blue-50 px-4 py-3 text-center text-sm text-blue-800 dark:bg-blue-950/30 dark:text-blue-200">
+          {proMessage}
+        </div>
+      )}
       {errorMsg && (
         <div role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">
           {errorMsg}

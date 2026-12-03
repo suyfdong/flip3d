@@ -197,10 +197,10 @@ npx tsc --noEmit     # TS 检查
 ## 当前状态速查（2026-12-03 更新 · 下次先读 `../progress.md` 末尾「变现重启」）
 
 - ✅ 变现基建：广告/联盟 ID 全在 `lib/monetization.ts`。**约束**：embed iframe 永不出广告；Adsterra 只做 Banner fallback、不接 Popunder/Social Bar/Direct Link；广告位每页最多 1 个、在工具下方；联盟链接必须带 `rel="sponsored"` + 披露。AdSense 曾因低价值内容被拒，Awin 已拒；当前广告与 Waffo 计划见 progress.md。
-- ✅ `/image-to-multicolor-3mf/` Early Access：图片减色、逐色轮廓、封闭分件、底座/钥匙扣孔、标准 3MF basematerials、逐色 STL ZIP、SVG/DXF。核心在 `lib/multicolor/`，页面 `components/Multicolor3mfTool.tsx`。目前导出免费，Waffo 支付/权益交付尚未开启。OrcaSlicer 2.5.3 已验证 3 部件导入及真实切片；独立 CLI 多耗材分配未验证，页面仍要求用户核对 AMS。sitemap **108 URLs**。
+- ✅ `/image-to-multicolor-3mf/`：图片减色、逐色轮廓、封闭分件、底座/钥匙扣孔、标准 3MF basematerials、逐色 STL ZIP、SVG/DXF。核心在 `lib/multicolor/`，页面 `components/Multicolor3mfTool.tsx`。2026-12-03 已加入 Waffo 匿名一次性结账、Raw Webhook 验签、KV 权益、退款撤销、订单找回和 IndexedDB 任务恢复（`functions/api/` + `lib/pro/`），新增 `/pricing/`。**线上默认仍是免费 Early Access**；只有 Pages 配齐 KV、Waffo 凭据、商品价格且 `PRO_MULTICOLOR_ENABLED=true` 才开启付费墙。真实 Waffo Test Mode 已完成测试卡支付、CLI Raw Webhook 验签（200）、重放、订单找回、普通刷新恢复及退款撤销；生产审核/发布与微信/支付宝真实验收未做。真实下载包另做 27 项解析与几何检查；多色管线修复角点接触和星形孔三角化缺面，并在导出前强制检查 manifold/degenerate。OrcaSlicer 2.5.3 已验证 3 部件导入及真实切片；独立 CLI 多耗材分配未验证，页面仍要求用户核对 AMS。sitemap **109 URLs**。
 
 - ✅ 10/15 起 viewer 按搜索意图重做（详见下方「Viewer 要点」），新增 `/stl-to-svg/`，首页 → viewer 带文件跳转。
-- ✅ Node 测试：`npx tsx scripts/{dxf,print-check,stl-editor,render,3mf-meta,heightmap,vector,simplify,gcode,multicolor}-test.mts`（dxf 118 · vector 28 · simplify 26 · gcode 16 · multicolor 28 · 其余见各脚本）。**three 类型判断用 `isMesh` / `isPoints` / `isLineCurve` 等鸭子类型，别用 `instanceof`**（tsx 下会加载两份 three，instanceof 失效）。真实样本在 `.tmp-e2e/`（gitignored）：`pouring-cat.3mf`（MakerWorld 7 色涂色）、`bambu-*.3mf`、`f3d/Cube02ProfileMini.3mf`、`scan-pointcloud.ply` / `splat.ply` / `color-mesh.ply`、`as1_pe_203.stp`。
+- ✅ Node 测试：`npx tsx scripts/{dxf,print-check,stl-editor,render,3mf-meta,heightmap,vector,simplify,gcode,multicolor,pro}-test.mts`（dxf 118 · vector 28 · simplify 26 · gcode 16 · multicolor 32 · pro 33 · 其余见各脚本）。**three 类型判断用 `isMesh` / `isPoints` / `isLineCurve` 等鸭子类型，别用 `instanceof`**（tsx 下会加载两份 three，instanceof 失效）。真实样本在 `.tmp-e2e/`（gitignored）：`pouring-cat.3mf`（MakerWorld 7 色涂色）、`bambu-*.3mf`、`f3d/Cube02ProfileMini.3mf`、`scan-pointcloud.ply` / `splat.ply` / `color-mesh.ply`、`as1_pe_203.stp`。
 - 分发由用户用自己账号发（dev.to / GitHub / Stack Exchange），我负责找帖子、核实、起草，草稿放 `../launch/`。**Reddit、付费目录不碰。回复要短，2–4 句，先读楼上再写，不复述已有内容；SE 回答必须写 disclosure。**
 
 ### Viewer 要点（2026-10-15 加）

@@ -1,0 +1,6 @@
+{
+  "name": "flip3d",
+  "pages_build_output_dir": "out",
+  "compatibility_date": "2026-12-03",
+  "compatibility_flags": ["nodejs_compat"]
+}

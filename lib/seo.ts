@@ -90,6 +90,7 @@ export const HUB_ROUTES: Array<{ slug: string; title: string }> = [
 
 export const LEGAL_ROUTES: Array<{ slug: string }> = [
   { slug: "about" },
+  { slug: "pricing" },
   { slug: "privacy" },
   { slug: "terms" },
 ];

@@ -72,13 +72,34 @@ export function trackMulticolorPreview(parts: number) {
   track("multicolor_preview", { parts });
 }
 
-export function trackMulticolorDownload(output: "3mf" | "zip", parts: number) {
+export function trackMulticolorDownload(
+  output: "3mf" | "zip",
+  parts: number,
+  access: "early_access" | "paid" = "early_access",
+) {
   track("file_converted", {
     source_format: "image",
     target_format: output === "zip" ? "print-bundle" : "multicolor-3mf",
     pair: output === "zip" ? "image-to-print-bundle" : "image-to-multicolor-3mf",
     parts,
+    access,
   });
+}
+
+export function trackProCheckoutClick(currency: string, parts: number) {
+  track("pro_checkout_click", { product: "multicolor-print", currency, parts });
+}
+
+export function trackProPaymentReturn() {
+  track("pro_payment_return", { product: "multicolor-print" });
+}
+
+export function trackProUnlocked(source: "payment_return" | "recovery" | "reload") {
+  track("pro_unlocked", { product: "multicolor-print", source });
+}
+
+export function trackProRecovery(status: "paid" | "refunded") {
+  track("pro_recovery", { product: "multicolor-print", status });
 }
 
 export function trackSvgConverted() {

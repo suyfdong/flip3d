@@ -160,6 +160,7 @@ export default function SiteFooter() {
                 </Link>
               </li>
               <li><Link href="/about/" className="hover:text-blue-600 dark:hover:text-blue-400">About</Link></li>
+              <li><Link href="/pricing/" className="hover:text-blue-600 dark:hover:text-blue-400">Pricing</Link></li>
               <li><Link href="/privacy/" className="hover:text-blue-600 dark:hover:text-blue-400">Privacy</Link></li>
               <li><Link href="/terms/" className="hover:text-blue-600 dark:hover:text-blue-400">Terms</Link></li>
               <li>
@@ -177,15 +178,15 @@ export default function SiteFooter() {
           <div>
             <h3 className="font-semibold mb-3">Why Flip3D</h3>
             <p className="text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              Free, fast, 100% in your browser. No upload, no signup, no
-              watermark — ever.
+              Free core tools with local file processing. No upload, no signup,
+              no watermark. Optional paid print projects support the site.
             </p>
           </div>
         </div>
         <div className="border-t border-zinc-200 dark:border-zinc-800 pt-6 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400 flex-wrap gap-2">
           <p>© {new Date().getFullYear()} Flip3D · Built in public</p>
           <PrivacyChoicesButton />
-          <p className="font-mono">three.js · jszip · all client-side</p>
+          <p className="font-mono">three.js · jszip · local file processing</p>
         </div>
       </div>
     </footer>
