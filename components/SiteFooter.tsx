@@ -1,5 +1,6 @@
 import Link from "next/link";
 import PrivacyChoicesButton from "@/components/PrivacyChoicesButton";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 export default function SiteFooter() {
   return (
@@ -163,6 +164,7 @@ export default function SiteFooter() {
               <li><Link href="/pricing/" className="hover:text-blue-600 dark:hover:text-blue-400">Pricing</Link></li>
               <li><Link href="/privacy/" className="hover:text-blue-600 dark:hover:text-blue-400">Privacy</Link></li>
               <li><Link href="/terms/" className="hover:text-blue-600 dark:hover:text-blue-400">Terms</Link></li>
+              <li><a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-blue-600 dark:hover:text-blue-400">Contact: {CONTACT_EMAIL}</a></li>
               <li>
                 <a
                   href="https://github.com/suyfdong/flip3d"
