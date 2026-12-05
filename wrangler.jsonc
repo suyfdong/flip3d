@@ -2,5 +2,31 @@
   "name": "flip3d",
   "pages_build_output_dir": "out",
   "compatibility_date": "2026-12-03",
-  "compatibility_flags": ["nodejs_compat"]
+  "compatibility_flags": ["nodejs_compat"],
+  "kv_namespaces": [
+    {
+      "binding": "PRO_ORDERS",
+      "id": "0e753c141d3047a8abbd46dd96bb1b59"
+    }
+  ],
+  "env": {
+    "production": {
+      "kv_namespaces": [
+        {
+          "binding": "PRO_ORDERS",
+          "id": "0e753c141d3047a8abbd46dd96bb1b59"
+        }
+      ],
+      "vars": {
+        "WAFFO_ENVIRONMENT": "prod",
+        "WAFFO_MERCHANT_ID": "MER_06RGyTYyfEOV44XBKrG4at",
+        "WAFFO_STORE_ID": "STO_4j3MBwZI5ot2aZLj51Twya",
+        "WAFFO_MULTICOLOR_PRODUCT_ID": "PROD_5JKskPUjl1jHJ6cXpK7lad",
+        "PRO_MULTICOLOR_PRICE_USD": "6.99",
+        "PRO_MULTICOLOR_PRICE_CNY": "49.00",
+        "PRO_SITE_URL": "https://flip3d.app",
+        "PRO_MULTICOLOR_ENABLED": "false"
+      }
+    }
+  }
 }

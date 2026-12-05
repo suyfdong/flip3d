@@ -12,12 +12,13 @@ function formatPrice(amount: string, currency: ProCurrency): string {
 export default function MulticolorPricingCard() {
   const [config, setConfig] = useState<PublicProConfig | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     fetchProConfig()
       .then((value) => { if (active) setConfig(value); })
-      .catch(() => { if (active) setConfig(null); })
+      .catch(() => { if (active) setFailed(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
@@ -36,6 +37,8 @@ export default function MulticolorPricingCard() {
         <div className="text-right">
           {loading ? (
             <p className="text-sm text-zinc-500">Checking current price…</p>
+          ) : failed ? (
+            <><p className="text-lg font-semibold">Price unavailable</p><p className="text-sm text-zinc-500">Please reload to try again</p></>
           ) : prices.length > 0 ? (
             prices.map(([currency, amount]) => <p key={currency} className="text-2xl font-bold">{formatPrice(amount, currency)} <span className="text-sm font-normal text-zinc-500">{currency}</span></p>)
           ) : (
@@ -52,7 +55,7 @@ export default function MulticolorPricingCard() {
         <li>Order ID and email recovery</li>
       </ul>
       <p className="mt-5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-        Preview is always free. {prices.length > 0 ? "One payment unlocks both exports for the current image project; it is not a subscription." : "Exports are free while print quality is being tested. Any future paid export will show its price before checkout."}
+        Preview is always free. {failed ? "The current price could not be loaded, so checkout and paid downloads are temporarily unavailable. Reload this page to try again." : prices.length > 0 ? "One payment unlocks both exports for the current image project; it is not a subscription." : "Exports are free while print quality is being tested. Any future paid export will show its price before checkout."}
       </p>
       <div className="mt-6 flex flex-wrap items-center gap-4">
         <Link href="/image-to-multicolor-3mf/" className="rounded-lg bg-gradient-to-r from-blue-500 to-cyan-500 px-5 py-2.5 text-sm font-medium text-white hover:opacity-90">

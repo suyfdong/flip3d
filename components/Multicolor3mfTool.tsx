@@ -412,7 +412,11 @@ export default function Multicolor3mfTool() {
 
   const download = async (format: "3mf" | "zip") => {
     if (!model || proConfig === undefined) return;
-    if (proConfig?.enabled && !unlocked) {
+    if (proConfig === null) {
+      setProMessage("We could not verify access to the print files. Check your connection and retry before downloading.");
+      return;
+    }
+    if (proConfig.enabled && !unlocked) {
       setProMessage("Unlock this project before downloading its print files.");
       return;
     }
@@ -446,7 +450,7 @@ export default function Multicolor3mfTool() {
         <>
           <div className="mx-auto max-w-3xl text-center mb-9">
             <div className="inline-flex items-center rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-cyan-700 dark:border-cyan-900 dark:bg-cyan-950/40 dark:text-cyan-300 mb-5">
-              {proConfig?.enabled ? "Free preview · Pro print files" : "Early access · free preview and export"}
+              {proConfig === undefined ? "Checking access…" : proConfig === null ? "Access check unavailable" : proConfig.enabled ? "Free preview · Pro print files" : "Early access · free preview and export"}
             </div>
             <h1 className="text-3xl sm:text-5xl font-bold tracking-tight mb-5">
               Image to <span className="bg-gradient-to-r from-blue-500 to-cyan-500 bg-clip-text text-transparent">Multicolor 3MF</span>
@@ -501,17 +505,17 @@ export default function Multicolor3mfTool() {
                 <>
                   <button
                     onClick={() => void download("3mf")}
-                    disabled={!model || downloading !== null || proConfig === undefined || Boolean(proConfig?.enabled && !unlocked)}
+                    disabled={!model || downloading !== null || !proConfig || Boolean(proConfig.enabled && !unlocked)}
                     className="rounded-lg bg-gradient-to-r from-blue-500 to-cyan-500 px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
-                    {proConfig === undefined ? "Checking access…" : downloading === "3mf" ? "Writing 3MF…" : proConfig?.enabled && !unlocked ? "AMS 3MF · Pro" : "Download AMS 3MF"}
+                    {proConfig === undefined ? "Checking access…" : proConfig === null ? "Access unavailable" : downloading === "3mf" ? "Writing 3MF…" : proConfig.enabled && !unlocked ? "AMS 3MF · Pro" : "Download AMS 3MF"}
                   </button>
                   <button
                     onClick={() => void download("zip")}
-                    disabled={!model || downloading !== null || proConfig === undefined || Boolean(proConfig?.enabled && !unlocked)}
+                    disabled={!model || downloading !== null || !proConfig || Boolean(proConfig.enabled && !unlocked)}
                     className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium hover:border-blue-400 hover:bg-blue-50 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-blue-950/30"
                   >
-                    {proConfig === undefined ? "Checking access…" : downloading === "zip" ? "Packing ZIP…" : proConfig?.enabled && !unlocked ? "Full bundle · Pro" : "Full print bundle"}
+                    {proConfig === undefined ? "Checking access…" : proConfig === null ? "Access unavailable" : downloading === "zip" ? "Packing ZIP…" : proConfig.enabled && !unlocked ? "Full bundle · Pro" : "Full print bundle"}
                   </button>
                 </>
               )}
@@ -657,7 +661,7 @@ export default function Multicolor3mfTool() {
           </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 px-4 py-3 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-            <span>{proConfig?.enabled ? "Preview is free. One purchase unlocks both exports for this project; core single-colour tools remain free." : "Early access: 3MF, aligned STL files, SVG and DXF are free while print quality is being tested."}</span>
+            <span>{proConfig === null ? "Access could not be verified, so print downloads are temporarily disabled." : proConfig?.enabled ? "Preview is free. One purchase unlocks both exports for this project; core single-colour tools remain free." : "Early access: 3MF, aligned STL files, SVG and DXF are free while print quality is being tested."}</span>
             <span>Image processing never leaves this device.</span>
           </div>
         </>
@@ -666,6 +670,12 @@ export default function Multicolor3mfTool() {
       {!loaded && proMessage && (
         <div role="status" className="mx-auto mt-4 max-w-2xl rounded-lg bg-blue-50 px-4 py-3 text-center text-sm text-blue-800 dark:bg-blue-950/30 dark:text-blue-200">
           {proMessage}
+        </div>
+      )}
+      {proConfig === null && (
+        <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+          <span>We could not check whether this project requires payment. Print downloads stay disabled until access can be verified.</span>
+          <button type="button" onClick={() => window.location.reload()} className="shrink-0 rounded-md border border-amber-300 px-3 py-1.5 font-medium hover:bg-amber-100 dark:border-amber-800 dark:hover:bg-amber-900/40">Retry</button>
         </div>
       )}
       {errorMsg && (
