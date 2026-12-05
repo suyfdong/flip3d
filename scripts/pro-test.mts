@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync, verify as verifySignature } from "node:crypto";
 import type { WebhookEvent, WebhookEventData } from "@waffo/pancake-ts";
 import { getPublicProConfig, getServerProConfig, isProTaskId, normalizeProEmail, proSuccessUrl, type ProEnv, type ProKv } from "@/lib/pro/config";
 import { getEntitlement, processWaffoEvent, recoverEntitlement, savePendingCheckout } from "@/lib/pro/orders";
@@ -149,7 +149,7 @@ console.log("HTTP contracts");
 
 console.log("checkout SDK integration");
 {
-  const { privateKey } = generateKeyPairSync("rsa", {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", {
     modulusLength: 2048,
     privateKeyEncoding: { type: "pkcs8", format: "pem" },
     publicKeyEncoding: { type: "spki", format: "pem" },
@@ -185,7 +185,13 @@ console.log("checkout SDK integration");
     check("checkout route returns the SDK checkout URL", response.status === 200 && Boolean(responseBody.checkoutUrl));
     check("SDK request binds product, task and currency", captured.body?.productId === "PROD_2aUyqjCzEIiEcYMKj7TZtw" && captured.body.orderMerchantExternalId === checkoutTask && captured.body.currency === "USD");
     check("checkout session matches the 24-hour idempotency lifetime", captured.body?.expiresInSeconds === 86400);
-    check("SDK signs the request and sends the idempotency key", Boolean(captured.headers?.get("x-signature")) && captured.headers?.get("x-idempotency-key") === checkoutTask);
+    check("request is signed and sends the idempotency key", Boolean(captured.headers?.get("x-signature")) && captured.headers?.get("x-idempotency-key") === checkoutTask);
+    const requestBody = JSON.stringify(captured.body);
+    const timestamp = captured.headers?.get("x-timestamp") || "";
+    const bodyHash = createHash("sha256").update(requestBody).digest("base64");
+    const canonical = `POST\n/v1/actions/checkout/create-session\n${timestamp}\n${bodyHash}`;
+    const signature = Buffer.from(captured.headers?.get("x-signature") || "", "base64");
+    check("Web Crypto RSA-SHA256 signature verifies with the public key", verifySignature("sha256", Buffer.from(canonical), publicKey, signature));
     const status = await statusRoute({ request: new Request(`https://flip3d.app/api/pro/status?taskId=${checkoutTask}`), env });
     check("checkout persists pending delivery before redirect", (await status.json() as { status: string }).status === "pending");
   } finally {

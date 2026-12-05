@@ -1,5 +1,6 @@
-import { WaffoPancake, WaffoPancakeError } from "@waffo/pancake-ts";
+import { WaffoPancakeError } from "@waffo/pancake-ts";
 import { getServerProConfig, isProTaskId, proSuccessUrl, type ProCurrency, type ProEnv } from "../../../lib/pro/config";
+import { createWaffoCheckout } from "../../../lib/pro/waffo-checkout";
 import { json, readJson } from "../../../lib/pro/http";
 import { savePendingCheckout } from "../../../lib/pro/orders";
 
@@ -17,25 +18,12 @@ export async function onRequestPost({ request, env }: { request: Request; env: P
     }
     const language = body.language === "zh-Hans" ? "zh-Hans" : "en";
     stage = "waffo";
-    const client = new WaffoPancake({
-      merchantId: config.merchantId,
-      privateKey: config.privateKey,
-      fetch: async (input, init) => {
-        stage = "network";
-        const response = await globalThis.fetch(input, init);
-        stage = "waffo-response";
-        return response;
-      },
-    });
-    const session = await client.checkout.anonymous.create({
-      productId: config.productId,
+    const session = await createWaffoCheckout(config, {
+      taskId,
       currency,
-      orderMerchantExternalId: taskId,
-      metadata: { taskId },
       successUrl: proSuccessUrl(env, taskId),
       language,
-      expiresInSeconds: 86400,
-    }, { idempotencyKey: taskId });
+    });
     stage = "storage";
     await savePendingCheckout(config.kv, {
       taskId,
@@ -62,6 +50,6 @@ export async function onRequestPost({ request, env }: { request: Request; env: P
     if (error instanceof WaffoPancakeError) {
       return json({ error: "Waffo could not create the checkout. Please try again." }, error.status >= 500 ? 502 : 400);
     }
-    return json({ error: "Checkout is temporarily unavailable.", diagnostic: { stage, reason, errorCode } }, 503);
+    return json({ error: "Checkout is temporarily unavailable." }, 503);
   }
 }
