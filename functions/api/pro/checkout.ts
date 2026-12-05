@@ -41,10 +41,12 @@ export async function onRequestPost({ request, env }: { request: Request; env: P
     return json({ checkoutUrl: session.checkoutUrl, expiresAt: session.expiresAt });
   } catch (error) {
     const reason = error instanceof Error && error.message.startsWith("Private key ") ? "private-key-format" : "other";
+    const errorCode = error && typeof error === "object" && "code" in error && typeof error.code === "string" ? error.code : null;
     console.error("Multicolor checkout failed", JSON.stringify({
       stage,
       errorType: error instanceof Error ? error.name : "unknown",
       reason,
+      errorCode,
       waffoStatus: error instanceof WaffoPancakeError ? error.status : null,
       waffoLayers: error instanceof WaffoPancakeError ? error.errors.map((item) => item.layer) : [],
     }));
@@ -54,6 +56,6 @@ export async function onRequestPost({ request, env }: { request: Request; env: P
     if (error instanceof WaffoPancakeError) {
       return json({ error: "Waffo could not create the checkout. Please try again." }, error.status >= 500 ? 502 : 400);
     }
-    return json({ error: "Checkout is temporarily unavailable.", diagnostic: reason }, 503);
+    return json({ error: "Checkout is temporarily unavailable.", diagnostic: { reason, errorCode } }, 503);
   }
 }
