@@ -43,6 +43,7 @@ export async function onRequestPost({ request, env }: { request: Request; env: P
     console.error("Multicolor checkout failed", JSON.stringify({
       stage,
       errorType: error instanceof Error ? error.name : "unknown",
+      reason: error instanceof Error && error.message.startsWith("Private key ") ? "private-key-format" : "other",
       waffoStatus: error instanceof WaffoPancakeError ? error.status : null,
       waffoLayers: error instanceof WaffoPancakeError ? error.errors.map((item) => item.layer) : [],
     }));
