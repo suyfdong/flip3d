@@ -4,9 +4,11 @@ import { json, readJson } from "../../../lib/pro/http";
 import { savePendingCheckout } from "../../../lib/pro/orders";
 
 export async function onRequestPost({ request, env }: { request: Request; env: ProEnv }): Promise<Response> {
+  let stage = "configuration";
   try {
     const config = getServerProConfig(env);
     if (!config) return json({ error: "Checkout is not available." }, 404);
+    stage = "request";
     const body = await readJson(request);
     const taskId = body.taskId;
     const currency = body.currency as ProCurrency;
@@ -14,6 +16,7 @@ export async function onRequestPost({ request, env }: { request: Request; env: P
       return json({ error: "Choose a supported currency and try again." }, 400);
     }
     const language = body.language === "zh-Hans" ? "zh-Hans" : "en";
+    stage = "waffo";
     const client = new WaffoPancake({
       merchantId: config.merchantId,
       privateKey: config.privateKey,
@@ -27,6 +30,7 @@ export async function onRequestPost({ request, env }: { request: Request; env: P
       language,
       expiresInSeconds: 86400,
     }, { idempotencyKey: taskId });
+    stage = "storage";
     await savePendingCheckout(config.kv, {
       taskId,
       productId: config.productId,
@@ -36,6 +40,12 @@ export async function onRequestPost({ request, env }: { request: Request; env: P
     });
     return json({ checkoutUrl: session.checkoutUrl, expiresAt: session.expiresAt });
   } catch (error) {
+    console.error("Multicolor checkout failed", JSON.stringify({
+      stage,
+      errorType: error instanceof Error ? error.name : "unknown",
+      waffoStatus: error instanceof WaffoPancakeError ? error.status : null,
+      waffoLayers: error instanceof WaffoPancakeError ? error.errors.map((item) => item.layer) : [],
+    }));
     if (error instanceof SyntaxError || (error instanceof Error && ["Request is too large.", "Invalid JSON body."].includes(error.message))) {
       return json({ error: "Invalid checkout request." }, 400);
     }
