@@ -1,4 +1,4 @@
-import { createHash, generateKeyPairSync, verify as verifySignature } from "node:crypto";
+import { createHash, createSign, generateKeyPairSync, verify as verifySignature } from "node:crypto";
 import type { WebhookEvent, WebhookEventData } from "@waffo/pancake-ts";
 import { getPublicProConfig, getServerProConfig, isProTaskId, normalizeProEmail, proSuccessUrl, type ProEnv, type ProKv } from "@/lib/pro/config";
 import { getEntitlement, processWaffoEvent, recoverEntitlement, savePendingCheckout } from "@/lib/pro/orders";
@@ -29,6 +29,7 @@ const env: ProEnv = {
   WAFFO_ENVIRONMENT: "test",
   WAFFO_MERCHANT_ID: "MER_test",
   WAFFO_PRIVATE_KEY: "server-only",
+  WAFFO_WEBHOOK_PUBLIC_KEY: "test-public-key",
   WAFFO_STORE_ID: "STO_test",
   WAFFO_MULTICOLOR_PRODUCT_ID: "PROD_test",
 };
@@ -208,6 +209,20 @@ console.log("checkout SDK integration");
       },
     });
     check("literal escaped newlines in the stored private key are normalized", escapedKeyResponse.status === 200);
+    env.WAFFO_WEBHOOK_PUBLIC_KEY = publicKey;
+    const rawWebhook = JSON.stringify(paymentEvent());
+    const webhookTimestamp = Date.now().toString();
+    const signer = createSign("RSA-SHA256");
+    signer.update(`${webhookTimestamp}.${rawWebhook}`);
+    const signedWebhook = await webhookRoute({
+      request: new Request("https://flip3d.app/api/webhooks/waffo", {
+        method: "POST",
+        body: rawWebhook,
+        headers: { "x-waffo-signature": `t=${webhookTimestamp},v1=${signer.sign(privateKey, "base64")}` },
+      }),
+      env,
+    });
+    check("Web Crypto webhook verification accepts a real RSA signature", signedWebhook.status === 200);
   } finally {
     globalThis.fetch = originalFetch;
   }
