@@ -23,7 +23,7 @@ export async function onRequestPost({ request, env }: { request: Request; env: P
       currency,
       successUrl: proSuccessUrl(env, taskId),
       language,
-    });
+    }, (nextStage) => { stage = nextStage; });
     stage = "storage";
     await savePendingCheckout(config.kv, {
       taskId,
