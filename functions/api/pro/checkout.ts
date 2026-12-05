@@ -23,7 +23,7 @@ export async function onRequestPost({ request, env }: { request: Request; env: P
       currency,
       successUrl: proSuccessUrl(env, taskId),
       language,
-    }, (nextStage) => { stage = nextStage; });
+    });
     stage = "storage";
     await savePendingCheckout(config.kv, {
       taskId,
@@ -50,6 +50,6 @@ export async function onRequestPost({ request, env }: { request: Request; env: P
     if (error instanceof WaffoPancakeError) {
       return json({ error: "Waffo could not create the checkout. Please try again." }, error.status >= 500 ? 502 : 400);
     }
-    return json({ error: "Checkout is temporarily unavailable.", diagnostic: { stage, reason, errorCode } }, 503);
+    return json({ error: "Checkout is temporarily unavailable." }, 503);
   }
 }

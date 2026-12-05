@@ -160,7 +160,7 @@ console.log("checkout SDK integration");
   globalThis.fetch = async (input, init) => {
     captured.body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     captured.headers = new Headers(init?.headers);
-    check("SDK calls the official checkout endpoint", String(input) === "https://api.waffo.ai/v1/actions/checkout/create-session");
+    check("checkout calls the official endpoint", String(input) === "https://api.waffo.ai/v1/actions/checkout/create-session");
     return new Response(JSON.stringify({ data: {
       sessionId: "cs_550e8400-e29b-41d4-a716-446655440000",
       checkoutUrl: "https://checkout.waffo.ai/store/flip3d/checkout/cs_550e8400-e29b-41d4-a716-446655440000",
@@ -182,8 +182,8 @@ console.log("checkout SDK integration");
     });
     const responseBody = await response.json() as { checkoutUrl?: string; error?: string };
     if (response.status !== 200) console.log("  checkout error:", response.status, responseBody.error);
-    check("checkout route returns the SDK checkout URL", response.status === 200 && Boolean(responseBody.checkoutUrl));
-    check("SDK request binds product, task and currency", captured.body?.productId === "PROD_2aUyqjCzEIiEcYMKj7TZtw" && captured.body.orderMerchantExternalId === checkoutTask && captured.body.currency === "USD");
+    check("checkout route returns the hosted checkout URL", response.status === 200 && Boolean(responseBody.checkoutUrl));
+    check("checkout request binds product, task and currency", captured.body?.productId === "PROD_2aUyqjCzEIiEcYMKj7TZtw" && captured.body.orderMerchantExternalId === checkoutTask && captured.body.currency === "USD");
     check("checkout session matches the 24-hour idempotency lifetime", captured.body?.expiresInSeconds === 86400);
     check("request is signed and sends the idempotency key", Boolean(captured.headers?.get("x-signature")) && captured.headers?.get("x-idempotency-key") === checkoutTask);
     const requestBody = JSON.stringify(captured.body);
@@ -194,6 +194,20 @@ console.log("checkout SDK integration");
     check("Web Crypto RSA-SHA256 signature verifies with the public key", verifySignature("sha256", Buffer.from(canonical), publicKey, signature));
     const status = await statusRoute({ request: new Request(`https://flip3d.app/api/pro/status?taskId=${checkoutTask}`), env });
     check("checkout persists pending delivery before redirect", (await status.json() as { status: string }).status === "pending");
+    const escapedKeyTask = "mc_123e4567-e89b-42d3-a456-426614174003";
+    const escapedKeyResponse = await checkoutRoute({
+      request: new Request("https://flip3d.app/api/pro/checkout", {
+        method: "POST",
+        body: JSON.stringify({ taskId: escapedKeyTask, currency: "CNY", language: "zh-Hans" }),
+      }),
+      env: {
+        ...env,
+        WAFFO_MERCHANT_ID: "MER_2aUyqjCzEIiEcYMKj7TZtw",
+        WAFFO_MULTICOLOR_PRODUCT_ID: "PROD_2aUyqjCzEIiEcYMKj7TZtw",
+        WAFFO_PRIVATE_KEY: privateKey.replace(/\n/g, "\\n"),
+      },
+    });
+    check("literal escaped newlines in the stored private key are normalized", escapedKeyResponse.status === 200);
   } finally {
     globalThis.fetch = originalFetch;
   }
